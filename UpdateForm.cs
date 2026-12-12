@@ -63,7 +63,7 @@ namespace AutoUpdateTools
                         Label= "更新名称"
                     }
                 },
-                FormTitle = "请输入更新的信息："
+                FormTitle = $"【{_update.SystemName}】更新"
             });
             if (dict.Count == 0)
             {
@@ -324,7 +324,7 @@ namespace AutoUpdateTools
                         DefaultValue = edit.UpdateName
                     }
                 },
-                    FormTitle = $"【{_update.SystemName}】更新信息填写"
+                    FormTitle = $"【{_update.SystemName}】更新"
                 });
                 if (dict.Count != 0)
                 {

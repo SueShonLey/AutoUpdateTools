@@ -59,15 +59,15 @@
             // 
             label2.AutoSize = true;
             label2.ForeColor = Color.Blue;
-            label2.Location = new Point(4, 22);
+            label2.Location = new Point(4, 23);
             label2.Name = "label2";
-            label2.Size = new Size(324, 15);
+            label2.Size = new Size(280, 15);
             label2.TabIndex = 3;
-            label2.Text = "全选更新的文件，直接压缩成zip,然后拖入下面";
+            label2.Text = "全选更新的文件(夹),直接压缩成zip拖入";
             // 
             // button1
             // 
-            button1.Location = new Point(109, 475);
+            button1.Location = new Point(112, 475);
             button1.Name = "button1";
             button1.Size = new Size(94, 29);
             button1.TabIndex = 1;
@@ -120,7 +120,7 @@
             // 
             label1.AutoSize = true;
             label1.ForeColor = Color.Red;
-            label1.Location = new Point(9, 23);
+            label1.Location = new Point(6, 26);
             label1.Name = "label1";
             label1.Size = new Size(301, 15);
             label1.TabIndex = 1;
@@ -129,10 +129,10 @@
             // dataGridView1
             // 
             dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView1.Location = new Point(7, 46);
+            dataGridView1.Location = new Point(7, 51);
             dataGridView1.Name = "dataGridView1";
             dataGridView1.RowHeadersWidth = 51;
-            dataGridView1.Size = new Size(625, 457);
+            dataGridView1.Size = new Size(625, 452);
             dataGridView1.TabIndex = 0;
             dataGridView1.CellContentClick += dataGridView1_CellContentClick;
             // 
