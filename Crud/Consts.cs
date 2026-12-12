@@ -31,31 +31,5 @@ CREATE TABLE IF NOT EXISTS UpdateInfo (
 );
 ";
 
-        /*
-         SystemInfo
-ID
-ID
-系统名称
-SystemName
-系统全路径
-FullPath
-系统目录路径
-DirPath
-系统文件路径
-FilePath
-不备份文件夹(逗号分隔)
-NoBackupFolders
-
-UpdateInfo
-ID
-UpdateName
-SysID
-UpdateFiles
-AddFiles
-UpdateFolders
-AddFolders
-UpdateTime
-UpdateTimeStr
-         */
     }
 }
