@@ -2,7 +2,6 @@ using AutoUpdateTools.Crud;
 using AutoUpdateTools.Ext;
 using AutoUpdateTools.Models;
 using FreeSql;
-using System.Text.Json;
 using WinformLib;
 
 namespace AutoUpdateTools
@@ -72,7 +71,8 @@ namespace AutoUpdateTools
                     FullPath = full,
                     DirPath = FileDetail.DirectoryName,
                     FilePath = FileDetail.FullFileName,
-                    NoBackupFolders = dict["无需备份文件夹"]
+                    NoBackupFolders = dict["无需备份文件夹"],
+                    AutoRunOrStop = dict["更新设置"].Contains("自动启停")
                 };
                 _easyCrud.Insert(entity);
                 QueryInfos();
@@ -101,6 +101,13 @@ namespace AutoUpdateTools
                     {
                         Label = "无需备份文件夹",
                         DefaultValue = "Log,Logs"
+                    },
+                    new CustomizeFormsExtentions.CustomizeValueInput
+                    {
+                        Label = "更新设置",
+                        FormControlType = CustomizeFormsExtentions.FormControlType.CheckBox,
+                        Value=  new List<string>{ "自动启停" },
+                        DefaultValue = "自动启停"
                     },
                 },
                 DefualtControlWidth = 500,
@@ -139,6 +146,7 @@ namespace AutoUpdateTools
                 editEntity.inputs[0].DefaultValue = edit.SystemName;
                 editEntity.inputs[1].DefaultValue = edit.FullPath;
                 editEntity.inputs[2].DefaultValue = edit.NoBackupFolders;
+                editEntity.inputs[3].DefaultValue = edit.AutoRunOrStop ? "自动启停" : "";
                 var dict = this.SetCustomizeFormsEXT(editEntity);
                 if (dict.Count != 0)
                 {
@@ -151,6 +159,7 @@ namespace AutoUpdateTools
                         DirPath = FileDetail.DirectoryName,
                         FilePath = FileDetail.FullFileName,
                         NoBackupFolders = dict["无需备份文件夹"],
+                        AutoRunOrStop = dict["更新设置"].Contains("自动启停"),
                         ID = edit.ID
                     };
                     _easyCrud.Update(entity);
@@ -167,7 +176,7 @@ namespace AutoUpdateTools
                 var detail = FileExtentions.SplitFileName(open?.FullPath);
                 FileExtentions.OpenFolder(detail.DirectoryName);
             }
-            else if(update !=null)
+            else if (update != null)
             {
                 //update
                 var entity = new UpdateForm(update);

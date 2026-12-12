@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS SystemInfo (
     FullPath TEXT,
     DirPath TEXT,
     FilePath TEXT,
-    NoBackupFolders TEXT
+    NoBackupFolders TEXT,
+    AutoRunOrStop INTEGER NOT NULL DEFAULT 0
 );
 
 -- 表 UpdateInfo 不存在则创建
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS UpdateInfo (
     UpdateName TEXT,
     SysID INTEGER,
     UpdateFullPath TEXT,
+    BackupFullPath TEXT,
     UpdateTime TEXT,
     UpdateTimeStr TEXT
 );

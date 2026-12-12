@@ -1,4 +1,5 @@
 ﻿using AutoUpdateTools.Crud;
+using AutoUpdateTools.Ext;
 using AutoUpdateTools.Models;
 using ICSharpCode.SharpZipLib.Zip;
 using System;
@@ -26,15 +27,15 @@ namespace AutoUpdateTools
             InitializeComponent();
             _update = update;
             _UpdateInfoList = _easyCrud.GetList<UpdateInfo>(x => x.SysID == update.ID).OrderByDescending(x => x.UpdateTime).ToList();
-            button2.Visible = _UpdateInfoList.Count == 0;
             this.Text = $"正在对【{_update.SystemName}】进行自动化更新操作";
-            QueryInfos();
             button1.Enabled = false;
             panel1.ReceiveFiles((a) =>
             {
                 _fileUpload = a;
                 string name = FileExtentions.SplitFileName(a).FullFileName;
-                label2.Text =$"已接收到【{name}】";
+                string tips = $"已接收到【{name}】";
+                label2.Text = tips;
+                SetTips(tips);
                 button1.Enabled = true;
             });
         }
@@ -44,27 +45,15 @@ namespace AutoUpdateTools
         /// </summary>
         /// <param name="sender"></param>
         /// <param name="e"></param>
-        private void button1_Click(object sender, EventArgs e)
+        private async void button1_Click(object sender, EventArgs e)
         {
-            if (_UpdateInfoList.Count == 0)
-            {
-                this.PopUpTips("请先进行【首次备份】，再选择开始更新！");
-                return;
-            }
-            var nowzipPath = _fileUpload;
-            var backupPath = GetBackUpPath(_update);//应该备份到的目录
-                                                    //SharpZilLib将nowzipPath给的zip文件直接解压缩到指定目录backupPath
-            SetTips("正在解压缩Zip...请稍后");
-            this.TaskRunWithUI(() =>
-            {
+            // 常规变量
+            string nowzipPath = _fileUpload;
+            string backupPath = GetUpdatePath(_update);//更新内容的【目录】
+            string allBackUpPath = GetBackUpPath(_update);//更新前备份【目录】
+            string nobackupFolders = _update.NoBackupFolders;//不需要备份的目录
 
-                var fastZip = new FastZip();
-                fastZip.ExtractZip(nowzipPath, backupPath, null);
-            }, () =>
-            {
-                SetTips("解压缩Zip完毕！");
-            });
-            var nobackupFolders = _update.NoBackupFolders;//不需要备份的目录
+            //问询更新信息
             var dict = this.SetCustomizeForms(new CustomizeFormsExtentions.CustomizeFormInput
             {
                 inputs = new List<CustomizeFormsExtentions.CustomizeValueInput>
@@ -78,85 +67,150 @@ namespace AutoUpdateTools
             });
             if (dict.Count == 0)
             {
+                SetTips("您已取消更新！");
                 return;
             }
-            SetTips("正在更新中...请稍后");
-            this.TaskRunWithUI(() =>
+
+            try
             {
-                CopyDirectoryExcept(backupPath, _update.DirPath, nobackupFolders);//解压的文件复制到原本目录上（真更新）
-            }, () =>
-            {
-                var entity = new UpdateInfo
+                button1.Enabled = false;
+                #region 核心步骤
+                //00 自动启停实例
+                if (_update.AutoRunOrStop)
                 {
-                    SysID = _update.ID,
-                    UpdateFullPath = backupPath,
-                    UpdateName = dict["更新名称"],
-                    UpdateTime = DateTime.Now,
-                    UpdateTimeStr = DateTime.Now.ToString("yyyy年MM月dd日 HH时mm分ss秒"),
-                };
-                _easyCrud.Insert(entity);
-                QueryInfos();
-                SetTips("更新完成！");
-                button2.Visible = false;
-            });
+                    await StopApp();
+                }
+
+                int allProcess = 3;
+                int nowProcess = 1;
+                //01 解压操作
+                void UnZip()
+                {
+                    SetTips($"正在解压缩Zip...请稍后({nowProcess}/{allProcess})");
+                    new FastZip().ExtractZip(nowzipPath, backupPath, null);  //解压到更新内容目录
+                    SetTips("解压缩Zip完毕！");
+                    nowProcess++;
+                }
+                ;
+
+                //02 备份操作
+                void BackUp()
+                {
+                    SetTips($"正在备份中...请稍后({nowProcess}/{allProcess})");
+                    CopyDirectoryExcept(_update.DirPath, allBackUpPath, nobackupFolders);//更新前备份
+                    SetTips("备份完毕！");
+                    nowProcess++;
+                }
+                ;
+
+
+                //03 真更新操作
+                async void Update()
+                {
+                    SetTips($"正在更新中...请稍后({nowProcess}/{allProcess})");
+                    CopyDirectoryExcept(backupPath, _update.DirPath, nobackupFolders);//解压的文件复制到原本目录上（真更新）
+                    //START入库和查询
+                    var entity = new UpdateInfo
+                    {
+                        SysID = _update.ID,
+                        UpdateFullPath = backupPath,
+                        BackupFullPath = allBackUpPath,
+                        UpdateName = dict["更新名称"],
+                        UpdateTime = DateTime.Now,
+                        UpdateTimeStr = DateTime.Now.ToString("yyyy年MM月dd日 HH时mm分ss秒"),
+                    };
+                    _easyCrud.Insert(entity);
+                    QueryInfos();
+                    //END
+                    if (_update.AutoRunOrStop)//自动启停实例
+                    {
+                        await StarApp();
+                    }
+                    else
+                    {
+                        SetTips("更新完成！");
+                    }
+                }
+
+                //多线程操作
+                // 并行跑 UnZip、BackUp，两个全部完成之后再跑 Update
+                var t1 = Task.Run(UnZip);
+                var t2 = Task.Run(BackUp);
+
+                await Task.WhenAll(t1, t2);
+                await Task.Run(Update);
+                #endregion
+            }
+            catch (Exception ex)
+            {
+                this.PopUpTips(ex.ToString());
+            }
+            finally
+            {
+                button1.Enabled = true;
+            }
+
 
         }
 
-        /// <summary>
-        /// 首次备份
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="e"></param>
-        private void button2_Click(object sender, EventArgs e)
+        private async Task StopApp()
         {
-            var backupPath = GetBackUpPath(_update);//应该备份到的目录
-            var nowPath = _update.DirPath; //系统所在的目录
-            var nobackupFolders = _update.NoBackupFolders;//不需要备份的目录
-            SetTips("正在备份中...请稍后");
-            this.TaskRunWithUI(() =>
+            SetTips("正在停止当前运行实例！");
+            await TaskExtentions.TaskRunWithUIAsync(this, () =>
             {
-                CopyDirectoryExcept(nowPath, backupPath, nobackupFolders);
+                ExeHelper.StopExeByPath(_update.FullPath);
             }, () =>
             {
-                var entity = new UpdateInfo
-                {
-                    SysID = _update.ID,
-                    UpdateFullPath = backupPath,
-                    UpdateName = "首次备份",
-                    UpdateTime = DateTime.Now,
-                    UpdateTimeStr = DateTime.Now.ToString("yyyy年MM月dd日 HH时mm分ss秒"),
-                };
-                _easyCrud.Insert(entity);
-                QueryInfos();
-                SetTips("备份成功！");
-                button2.Visible = false;
+                SetTips("已停止当前运行实例！");
+            });
+        }
+
+        private async Task StarApp()
+        {
+            SetTips("正在启动当前运行实例！");
+            await TaskExtentions.TaskRunWithUIAsync(this, () =>
+            {
+                ExeHelper.StartExe(_update.FullPath);
+            }, () =>
+            {
+                SetTips("已启动当前运行实例！");
             });
         }
 
         private void QueryInfos()
         {
-            var list = _easyCrud.GetList<UpdateInfo>(x => x.SysID == _update.ID)
+            var list = _easyCrud.GetFreeSql().Select<UpdateInfo>()
+                .Where(x => x.SysID == _update.ID)
+                .Take(10)//只取前10条
                 .OrderByDescending(x => x.UpdateTime)
                 .ToList();
-            dataGridView1.SetCommonWithCell<UpdateInfo>(new DataGridViewExtentions.DataDisplayEntityCell<UpdateInfo>
+            this.UISafeInvoke(() =>
             {
-                DataList = list,
-                HeadtextList =             {
+                dataGridView1.SetCommonWithCell<UpdateInfo>(new DataGridViewExtentions.DataDisplayEntityCell<UpdateInfo>
+                {
+                    DataList = list,
+                    HeadtextList =             {
                 (x=> x.UpdateName,"更新名称",280),
                 (x=> x.UpdateTimeStr,"更新时间",250),
-            },
-                ButtonList = new List<(string ButtonName, string TitileName, int Width)>
+                },
+                    ButtonList = new List<(string ButtonName, string TitileName, int Width)>
                 {
-                    ("打开","操作",50),
                     ("编辑","操作",50),
-                    ("回退此版本","操作",100),
+                    ("打开更新","操作",80),
+                    ("打开备份","操作",80),
+                    ("回退","操作",50),
                 }
+                });
             });
         }
 
         private void SetTips(string data)
         {
-            label1.Text = data;
+            this.UISafeInvoke(() =>
+            {
+                label1.Text = data;
+            });
+            Debug.WriteLine($"【输出】{data}");
         }
 
         /// <summary>
@@ -164,7 +218,17 @@ namespace AutoUpdateTools
         /// </summary>
         private string GetBackUpPath(SystemInfo update)
         {
-            var dir = Path.Combine(Directory.GetCurrentDirectory(), "BackUp", update.SystemName, DateTime.Now.ToString("yyyy-MM-dd.HH-mm-ss"));
+            var dir = Path.Combine(Directory.GetCurrentDirectory(), "BackUpOrUpdateData", update.SystemName, "BackUp", DateTime.Now.ToString("yyyy-MM-dd.HH-mm-ss"));
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        /// <summary>
+        /// 获取这个系统此时此刻的更新地址
+        /// </summary>
+        private string GetUpdatePath(SystemInfo update)
+        {
+            var dir = Path.Combine(Directory.GetCurrentDirectory(), "BackUpOrUpdateData", update.SystemName, "Update", DateTime.Now.ToString("yyyy-MM-dd.HH-mm-ss"));
             Directory.CreateDirectory(dir);
             return dir;
         }
@@ -228,14 +292,15 @@ namespace AutoUpdateTools
 
         }
 
-        private void dataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        private async void dataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-            var open = dataGridView1.GetCommonByButton<UpdateInfo>("打开", e);
+            var open = dataGridView1.GetCommonByButton<UpdateInfo>("打开更新", e);
+            var open2 = dataGridView1.GetCommonByButton<UpdateInfo>("打开备份", e);
             var edit = dataGridView1.GetCommonByButton<UpdateInfo>("编辑", e);
-            var back = dataGridView1.GetCommonByButton<UpdateInfo>("回退此版本", e);
-            if (open != null)
+            var back = dataGridView1.GetCommonByButton<UpdateInfo>("回退", e);
+            if (open != null || open2 != null)
             {
-                string FolderPath = open.UpdateFullPath;
+                string FolderPath = open != null ? open.UpdateFullPath : open2.BackupFullPath;
                 if (File.Exists(FolderPath))
                 {
                     FolderPath = Path.GetDirectoryName(FolderPath);
@@ -259,7 +324,7 @@ namespace AutoUpdateTools
                         DefaultValue = edit.UpdateName
                     }
                 },
-                    FormTitle = "请编辑名称："
+                    FormTitle = $"【{_update.SystemName}】更新信息填写"
                 });
                 if (dict.Count != 0)
                 {
@@ -270,23 +335,22 @@ namespace AutoUpdateTools
             }
             if (back != null)
             {
-                var backupPath = back.UpdateFullPath;//应该备份到的目录
+                var backupPath = back.BackupFullPath;//备份目录
                 var nowPath = _update.DirPath; //系统所在的目录
                 var nobackupFolders = _update.NoBackupFolders;//不需要备份的目录
                 SetTips("正在决定是否回退...");
-                if (this.PopUpDialog($"您确定要将【{_update.SystemName}】回退到版本【{back.UpdateName}】吗？选择是则立即回退，将版本还原。"))
+                if (this.PopUpDialog($"您确定要将【{_update.SystemName}】回退到版本【{back.UpdateName}】更新之前吗？选择是则立即回退，将版本还原。"))
                 {
-                    this.TaskRunWithUI(() =>
+                    await StopApp();
+                    SetTips("正在回退中...");
+                    await this.TaskRunWithUIAsync(() =>
                     {
-                        this.UISafeInvoke(() =>
-                        {
-                            SetTips("正在回退中...");
-                        });
-                        CopyDirectoryExcept(backupPath, nowPath, nobackupFolders);
+                        CopyDirectoryExcept(backupPath, nowPath, nobackupFolders);//回退到更新前
                     }, () =>
                     {
-                        SetTips("回退成功！");
+                        SetTips($"回退成功！已回退到【{back.UpdateName}】版本更新前的状态！");
                     });
+                    await StarApp();
                 }
                 else
                 {
@@ -298,6 +362,11 @@ namespace AutoUpdateTools
         private void button3_Click(object sender, EventArgs e)
         {
             FileExtentions.OpenFile(_update.FullPath);
+        }
+
+        private void UpdateForm_Load(object sender, EventArgs e)
+        {
+            QueryInfos();
         }
     }
 }

@@ -37,8 +37,9 @@ namespace AutoUpdateTools.Models
 
         [Column("NoBackupFolders")]
         public string NoBackupFolders { get; set; } = string.Empty;
-
+        public bool AutoRunOrStop { get; set; } = false;
     }
+
     [Table("UpdateInfo")]
     public class UpdateInfo
     {
@@ -52,8 +53,16 @@ namespace AutoUpdateTools.Models
         [Column("SysID")]
         public int SysID { get; set; }
 
+        /// <summary>
+        /// 更新的备份
+        /// </summary>
         [Column("UpdateFullPath")]
         public string UpdateFullPath { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 执行更新前的全目录备份（不含排除文件夹）
+        /// </summary>
+        public string BackupFullPath { get; set; } = string.Empty;
 
         [Column("UpdateTimeStr")]
         public string UpdateTimeStr { get; set; } = string.Empty;

@@ -30,14 +30,13 @@
         {
             groupBox1 = new GroupBox();
             label2 = new Label();
-            button2 = new Button();
             button1 = new Button();
             panel1 = new Panel();
             label3 = new Label();
             groupBox2 = new GroupBox();
+            button3 = new Button();
             label1 = new Label();
             dataGridView1 = new DataGridView();
-            button3 = new Button();
             groupBox1.SuspendLayout();
             panel1.SuspendLayout();
             groupBox2.SuspendLayout();
@@ -47,7 +46,6 @@
             // groupBox1
             // 
             groupBox1.Controls.Add(label2);
-            groupBox1.Controls.Add(button2);
             groupBox1.Controls.Add(button1);
             groupBox1.Controls.Add(panel1);
             groupBox1.Location = new Point(12, 12);
@@ -66,16 +64,6 @@
             label2.Size = new Size(324, 15);
             label2.TabIndex = 3;
             label2.Text = "全选更新的文件，直接压缩成zip,然后拖入下面";
-            // 
-            // button2
-            // 
-            button2.Location = new Point(232, 474);
-            button2.Name = "button2";
-            button2.Size = new Size(94, 29);
-            button2.TabIndex = 2;
-            button2.Text = "首次备份";
-            button2.UseVisualStyleBackColor = true;
-            button2.Click += button2_Click;
             // 
             // button1
             // 
@@ -118,6 +106,16 @@
             groupBox2.TabStop = false;
             groupBox2.Text = "更新记录";
             // 
+            // button3
+            // 
+            button3.Location = new Point(489, 16);
+            button3.Name = "button3";
+            button3.Size = new Size(143, 29);
+            button3.TabIndex = 2;
+            button3.Text = "启动当前实例";
+            button3.UseVisualStyleBackColor = true;
+            button3.Click += button3_Click;
+            // 
             // label1
             // 
             label1.AutoSize = true;
@@ -138,16 +136,6 @@
             dataGridView1.TabIndex = 0;
             dataGridView1.CellContentClick += dataGridView1_CellContentClick;
             // 
-            // button3
-            // 
-            button3.Location = new Point(489, 16);
-            button3.Name = "button3";
-            button3.Size = new Size(143, 29);
-            button3.TabIndex = 2;
-            button3.Text = "启动当前实例";
-            button3.UseVisualStyleBackColor = true;
-            button3.Click += button3_Click;
-            // 
             // UpdateForm
             // 
             AutoScaleDimensions = new SizeF(8F, 15F);
@@ -159,6 +147,7 @@
             Margin = new Padding(3, 2, 3, 2);
             Name = "UpdateForm";
             Text = "UpdateForm";
+            Load += UpdateForm_Load;
             groupBox1.ResumeLayout(false);
             groupBox1.PerformLayout();
             panel1.ResumeLayout(false);
@@ -177,7 +166,6 @@
         private Panel panel1;
         private DataGridView dataGridView1;
         private Label label1;
-        private Button button2;
         private Label label2;
         private Label label3;
         private Button button3;
